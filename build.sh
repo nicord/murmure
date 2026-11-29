@@ -13,6 +13,7 @@ swiftc -O -parse-as-library -swift-version 5 \
   Sources/*.swift -o "$APP/Contents/MacOS/Murmure"
 
 cp Info.plist "$APP/Contents/Info.plist"
+cp Sources/vad.py "$APP/Contents/Resources/vad.py"
 # Dossiers de langue : macOS localise les menus système (Édition, Fenêtre…) d'après eux.
 mkdir -p "$APP/Contents/Resources/en.lproj" "$APP/Contents/Resources/fr.lproj"
 

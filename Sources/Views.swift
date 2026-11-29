@@ -8,10 +8,11 @@ struct ContentView: View {
     @AppStorage("model") private var model = ModelCatalog.defaultModel
     @AppStorage("language") private var language = UI.isFrench ? "fr" : "auto"
     @AppStorage("conditionOnPrevious") private var conditionOnPrevious = false
+    @AppStorage("vad") private var vad = false
     @AppStorage("autoSave") private var autoSave = false
 
     private var settings: Settings {
-        Settings(model: effectiveModel, language: language, conditionOnPrevious: conditionOnPrevious, autoSave: autoSave)
+        Settings(model: effectiveModel, language: language, conditionOnPrevious: conditionOnPrevious, vad: vad, autoSave: autoSave)
     }
 
     private var effectiveModel: String {
@@ -110,6 +111,10 @@ struct ContentView: View {
                 .fixedSize()
                 .help(L("Feed the previously transcribed text to Whisper for the next 30-second window (--condition-on-previous-text). More consistent names and punctuation, but Whisper can get stuck repeating the same sentence. Off by default.",
                         "Donne à Whisper le texte déjà transcrit pour la fenêtre de 30 s suivante (--condition-on-previous-text). Noms et ponctuation plus cohérents, mais Whisper peut se mettre à répéter la même phrase en boucle. Désactivé par défaut."))
+            Toggle(L("Skip silences (VAD)", "Couper les silences (VAD)"), isOn: $vad)
+                .fixedSize()
+                .help(L("Detect speech with Silero VAD and transcribe only the spoken passages, like faster-whisper's vad_filter. Avoids text invented during long silences. Requires: \(Tools.silero)",
+                        "Détecte la voix avec Silero VAD et ne transcrit que les passages parlés, comme vad_filter dans faster-whisper. Évite le texte inventé pendant les longs silences. Nécessite : \(Tools.silero)"))
             Toggle(L("Save .txt when done", "Enregistrer le .txt à la fin"), isOn: $autoSave)
                 .fixedSize()
                 .help(L("Automatically write the transcript as a .txt file next to the audio file once it is done.",

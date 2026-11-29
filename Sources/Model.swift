@@ -15,6 +15,24 @@ enum Tools {
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
+    /// Python de l'environnement uv de mlx-whisper (lu dans le shebang de mlx_whisper).
+    static func whisperPython(_ mlxWhisper: URL) -> URL? {
+        let fallback = URL(fileURLWithPath: "\(home)/.local/share/uv/tools/mlx-whisper/bin/python")
+        let candidates = [
+            (try? String(contentsOf: mlxWhisper, encoding: .utf8))
+                .flatMap { $0.split(separator: "\n", maxSplits: 1).first }
+                .flatMap { $0.hasPrefix("#!") ? URL(fileURLWithPath: String($0.dropFirst(2)).trimmingCharacters(in: .whitespaces)) : nil },
+            fallback,
+        ]
+        return candidates.compactMap { $0 }
+            .first { $0.lastPathComponent.hasPrefix("python") && FileManager.default.isExecutableFile(atPath: $0.path) }
+    }
+
+    /// Script VAD embarqué dans l'app (Resources/vad.py).
+    static let vadScript = Bundle.main.url(forResource: "vad", withExtension: "py")
+
+    static let silero = "uv tool install mlx-whisper --with silero-vad"
+
     /// Durée en secondes via ffprobe (nil si indisponible).
     static func duration(of url: URL) async -> Double? {
         guard let ffprobe = find("ffprobe") else { return nil }
@@ -137,6 +155,7 @@ struct Settings {
     var model: String
     var language: String   // "auto" = détection
     var conditionOnPrevious: Bool
+    var vad: Bool
     var autoSave: Bool
 }
 
@@ -225,9 +244,17 @@ final class AppModel {
         if queue.isEmpty, let job = selectedJob { queue = [job] }   // « Retranscrire »
         guard !queue.isEmpty else { return }
 
-        guard let exe = Tools.find("mlx_whisper") else {
+        guard var exe = Tools.find("mlx_whisper") else {
             statusLine = L("mlx_whisper not found (uv tool install mlx-whisper)", "mlx_whisper introuvable (uv tool install mlx-whisper)")
             return
+        }
+        if settings.vad {
+            guard let python = Tools.whisperPython(exe), Tools.vadScript != nil else {
+                statusLine = L("Python for mlx-whisper not found, needed for silence removal",
+                               "Python de mlx-whisper introuvable, nécessaire pour couper les silences")
+                return
+            }
+            exe = python
         }
         isRunning = true
         cancelRequested = false
@@ -266,19 +293,26 @@ final class AppModel {
         try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
 
+        let outTxt = tmp.appendingPathComponent("out.txt")
+        let condition = settings.conditionOnPrevious ? "True" : "False"
         let p = Process()
         p.executableURL = exe
-        var args = [
-            job.url.path,
-            "--model", settings.model,
-            "--condition-on-previous-text", settings.conditionOnPrevious ? "True" : "False",
-            "--output-format", "txt",
-            "--output-dir", tmp.path,
-            "--output-name", "out",
-            "--verbose", "True",
-        ]
-        if settings.language != "auto" { args += ["--language", settings.language] }
-        p.arguments = args
+        if settings.vad, let script = Tools.vadScript {
+            // Silero VAD puis mlx-whisper, passage par passage (voir vad.py).
+            p.arguments = [script.path, job.url.path, settings.model, settings.language, condition, outTxt.path]
+        } else {
+            var args = [
+                job.url.path,
+                "--model", settings.model,
+                "--condition-on-previous-text", condition,
+                "--output-format", "txt",
+                "--output-dir", tmp.path,
+                "--output-name", "out",
+                "--verbose", "True",
+            ]
+            if settings.language != "auto" { args += ["--language", settings.language] }
+            p.arguments = args
+        }
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = Tools.searchPath
         env["PYTHONUNBUFFERED"] = "1"
@@ -338,19 +372,24 @@ final class AppModel {
             return
         }
         guard code == 0 else {
-            let msg = errLines.last { $0.contains("Error") } ?? errLines.last ?? "code \(code)"
+            var msg = errLines.last { $0.contains("Error") } ?? errLines.last ?? "code \(code)"
+            if msg.contains("No module named 'silero_vad'") {
+                msg = L("Silero VAD is not installed: \(Tools.silero)", "Silero VAD n'est pas installé : \(Tools.silero)")
+            }
             job.status = .failed(msg)
             statusLine = L("Failed: \(msg)", "Échec : \(msg)")
             return
         }
 
-        if let final = try? String(contentsOf: tmp.appendingPathComponent("out.txt"), encoding: .utf8) {
+        if let final = try? String(contentsOf: outTxt, encoding: .utf8) {
             let t = final.trimmingCharacters(in: .whitespacesAndNewlines)
             if !t.isEmpty { job.text = t }
         }
         job.progress = 1
         job.status = .done
-        statusLine = L("Done in \(Int(job.elapsed!.rounded())) s", "Terminé en \(Int(job.elapsed!.rounded())) s")
+        statusLine = job.text.isEmpty
+            ? L("No speech detected", "Aucune parole détectée")
+            : L("Done in \(Int(job.elapsed!.rounded())) s", "Terminé en \(Int(job.elapsed!.rounded())) s")
         if settings.autoSave { save(job) }
     }
 
@@ -369,6 +408,9 @@ final class AppModel {
             }
             if let d = job.duration, d > 0 { job.progress = min(end / d, 1) }
             statusLine = L("Transcribing…", "Transcription en cours…")
+        } else if line.hasPrefix("Speech passages:"), job.text.isEmpty {
+            let n = line.dropFirst("Speech passages:".count).trimmingCharacters(in: .whitespaces)
+            statusLine = L("Speech passages: \(n) — loading model…", "Passages parlés : \(n) — chargement du modèle…")
         } else if line.hasPrefix("Detected language") {
             statusLine = line.replacingOccurrences(of: "Detected language:", with: L("Detected language:", "Langue détectée :"))
         }
