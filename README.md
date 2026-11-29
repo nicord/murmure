@@ -1,25 +1,25 @@
 # Murmure
 
-Petite app macOS pour transcrire des fichiers audio en texte, en local, avec
+A small macOS app that transcribes audio files to text, locally, using
 [mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper)
-sur Apple Silicon. Pensée pour les vocaux WhatsApp (`.opus`), mais elle accepte
-tous les formats lus par ffmpeg (`.m4a`, `.mp3`, `.wav`, vidéos…).
+on Apple Silicon. Built for WhatsApp voice messages (`.opus`), but it accepts
+any format ffmpeg can read (`.m4a`, `.mp3`, `.wav`, videos…).
 
-L'interface est en français ou en anglais selon la langue du système.
+The interface is in English or French, depending on the system language.
 
-## Prérequis
+## Requirements
 
-- Mac Apple Silicon, macOS 14 ou plus récent
-- Command Line Tools d'Apple (`xcode-select --install`). Xcode n'est pas nécessaire.
-- [Homebrew](https://brew.sh) avec `ffmpeg` (`brew install ffmpeg`), qui fournit aussi `ffprobe`
-- [uv](https://docs.astral.sh/uv/) et mlx-whisper :
+- Apple Silicon Mac, macOS 14 or later
+- Apple Command Line Tools (`xcode-select --install`). Xcode is not required.
+- [Homebrew](https://brew.sh) with `ffmpeg` (`brew install ffmpeg`), which also provides `ffprobe`
+- [uv](https://docs.astral.sh/uv/) and mlx-whisper:
 
   ```sh
   uv tool install mlx-whisper
   ```
 
-L'app cherche `mlx_whisper` et `ffprobe` dans `~/.local/bin`, `/opt/homebrew/bin`
-et `/usr/local/bin`.
+The app looks for `mlx_whisper` and `ffprobe` in `~/.local/bin`, `/opt/homebrew/bin`
+and `/usr/local/bin`.
 
 ## Installation
 
@@ -27,38 +27,38 @@ et `/usr/local/bin`.
 ./build.sh
 ```
 
-Le script compile l'app avec `swiftc`, l'installe dans `~/Applications/Murmure.app`
-et l'enregistre auprès de macOS pour qu'elle apparaisse dans « Ouvrir avec ».
-Relance-le après chaque modification du code.
+The script compiles the app with `swiftc`, installs it to `~/Applications/Murmure.app`
+and registers it with macOS so it shows up in "Open With".
+Run it again after every code change.
 
-## Utilisation
+## Usage
 
-1. Pour ouvrir un fichier dans l'app :
-   - **Finder :** clic droit sur un fichier audio → **Ouvrir avec → Murmure** ;
-   - **glisser-déposer** dans la fenêtre ou sur l'icône du Dock ;
-   - **⌘O** dans l'app.
-2. Choisis les réglages si besoin, puis clique sur **Transcrire** (↩).
-3. Le texte s'affiche au fur et à mesure. Une fois la transcription terminée,
-   il est modifiable, pour que tu puisses le corriger.
-4. **Copier** (⇧⌘C) envoie le texte dans le presse-papier.
-   **Enregistrer .txt** (⌘S) écrit `<nom-de-l'audio>.txt` à côté du fichier audio ;
-   la flèche à côté propose « Enregistrer sous… » et « Afficher dans le Finder ».
+1. To open a file in the app:
+   - **Finder:** right-click an audio file → **Open With → Murmure**;
+   - **drag and drop** onto the window or the Dock icon;
+   - **⌘O** in the app.
+2. Adjust the settings if needed, then click **Transcribe** (↩).
+3. The text appears as it is transcribed. Once the transcription is done,
+   it becomes editable so you can correct it.
+4. **Copy** (⇧⌘C) puts the text on the clipboard.
+   **Save .txt** (⌘S) writes `<audio-name>.txt` next to the audio file;
+   the arrow next to it offers "Save As…" and "Show in Finder".
 
-Tu peux ajouter plusieurs fichiers : ils sont transcrits l'un après l'autre.
+You can add several files: they are transcribed one after another.
 
-### Réglages
+### Settings
 
-Ils sont mémorisés d'une fois sur l'autre.
+Settings are remembered between sessions.
 
-| Réglage | Effet |
+| Setting | Effect |
 |---|---|
-| **Modèle** | Le modèle Whisper MLX à utiliser. Le menu indique ceux déjà téléchargés. Avec « Autre modèle… », tu peux saisir n'importe quel dépôt Hugging Face ou dossier local. Un modèle absent est téléchargé au premier usage. Par défaut : `mlx-community/whisper-large-v3-mlx`. `whisper-large-v3-turbo` est environ deux fois plus rapide, pour une qualité très proche. |
-| **Langue** | Langue parlée dans l'audio. La détection automatique fonctionne bien, mais forcer la langue évite des erreurs sur les vocaux très courts. |
-| **Contexte enchaîné** | Whisper découpe l'audio en fenêtres de 30 s. Avec cette option, le texte déjà transcrit est donné au modèle pour la fenêtre suivante (`--condition-on-previous-text`). Les noms propres et la ponctuation sont plus cohérents, mais le modèle risque de répéter la même phrase en boucle. Désactivé par défaut. |
-| **Enregistrer le .txt à la fin** | Écrit automatiquement le `.txt` à côté de l'audio à la fin de chaque transcription, sans cliquer sur « Enregistrer ». Pratique pour un lot de fichiers. |
+| **Model** | The Whisper MLX model to use. The menu shows which ones are already downloaded. With "Other model…", you can enter any Hugging Face repo or local folder. A missing model is downloaded on first use. Default: `mlx-community/whisper-large-v3-mlx`. `whisper-large-v3-turbo` is about twice as fast, with very similar quality. |
+| **Language** | The language spoken in the audio. Auto-detection works well, but forcing the language avoids mistakes on very short voice messages. |
+| **Chain context** | Whisper splits audio into 30-second windows. With this option, the text already transcribed is fed to the model for the next window (`--condition-on-previous-text`). Proper names and punctuation are more consistent, but the model may get stuck repeating the same sentence. Off by default. |
+| **Save .txt when done** | Automatically writes the `.txt` next to the audio at the end of each transcription, without clicking "Save". Handy for a batch of files. |
 
-Réglage caché : pour lancer la transcription dès qu'un fichier est ouvert
-(depuis le Finder par exemple), sans cliquer sur Transcrire :
+Hidden setting: to start transcribing as soon as a file is opened
+(from the Finder, for example), without clicking Transcribe:
 
 ```sh
 defaults write local.murmure.app autoStartOnOpen -bool YES
@@ -67,22 +67,22 @@ defaults write local.murmure.app autoStartOnOpen -bool YES
 ## Structure
 
 ```
-build.sh              compile et installe Murmure.app
-Info.plist            métadonnées de l'app (types de fichiers, langues)
-make_icon.swift       génère l'icône
+build.sh              compiles and installs Murmure.app
+Info.plist            app metadata (file types, languages)
+make_icon.swift       generates the icon
 Sources/
-  App.swift           point d'entrée, ouverture des fichiers depuis le Finder
-  Model.swift         file d'attente, appel de mlx_whisper, lecture de la progression
-  Views.swift         interface SwiftUI
+  App.swift           entry point, opening files from the Finder
+  Model.swift         queue, mlx_whisper invocation, progress parsing
+  Views.swift         SwiftUI interface
 ```
 
-L'app lance `mlx_whisper --verbose True` et lit sa sortie au fil de l'eau :
-chaque ligne `[début --> fin] texte` est affichée dès qu'elle arrive.
-La progression correspond à `fin / durée`, la durée étant obtenue avec `ffprobe`.
-À la fin, le texte affiché est remplacé par le fichier `.txt` produit par mlx_whisper.
+The app runs `mlx_whisper --verbose True` and reads its output as it streams:
+each `[start --> end] text` line is displayed as soon as it arrives.
+Progress is `end / duration`, with the duration obtained from `ffprobe`.
+At the end, the displayed text is replaced with the `.txt` file produced by mlx_whisper.
 
-### Limite de la compilation sans Xcode
+### Building without Xcode
 
-Les Command Line Tools ne contiennent pas le plugin de macros SwiftUI, donc
-`@State` ne compile pas. Les vues utilisent `@Observable`, `@Bindable` et
-`@AppStorage` à la place.
+The Command Line Tools don't include the SwiftUI macros plugin, so
+`@State` doesn't compile. The views use `@Observable`, `@Bindable` and
+`@AppStorage` instead.
